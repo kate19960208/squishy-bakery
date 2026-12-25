@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>捏捏烘焙坊 · Squishy Bakery 3D</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261225b" />
   <script type="importmap">
     {
       "imports": {
@@ -127,8 +127,16 @@
       </div>
     </section>
 
-    <!-- 底部悬浮操作坞 -->
-    <footer class="bottom-dock">
+    <!-- 底部悬浮操作坞（支持一键收起隐藏，观感零遮挡） -->
+    <footer class="bottom-dock" id="bottom-dock">
+      <button id="btn-toggle-dock" class="dock-toggle-pill" aria-expanded="true" title="隐藏或展开底部工具栏">
+        <svg class="dock-toggle-arrow" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+          <path d="M3 5.2 L7 9.2 L11 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="dock-toggle-label">隐藏面板</span>
+      </button>
+      <div class="dock-panels-shell">
+        <div class="dock-panels-inner">
       <!-- 模式 1：开捏工具栏（融合温度、托盘、剥壳与二次碾碎） -->
       <div id="panel-play" class="dock-panel">
         <div class="env-mini-row">
@@ -379,7 +387,16 @@
           </button>
         </div>
       </div>
+        </div>
+      </div>
     </footer>
+
+    <!-- 右侧轻巧缩放胶囊（手机/电脑随时推近特写或拉远看全景） -->
+    <div id="zoom-controls" class="zoom-controls" aria-label="视角缩放控制">
+      <button id="btn-zoom-in" class="zoom-btn" title="放大特写">＋</button>
+      <button id="btn-zoom-reset" class="zoom-btn zoom-fit" title="复位完整视角">⊡</button>
+      <button id="btn-zoom-out" class="zoom-btn" title="缩小看全景">－</button>
+    </div>
 
     <!-- 极简全屏浮动小条（参考视频第1、5帧） -->
     <div id="zen-dock" class="zen-dock hidden">
@@ -393,6 +410,6 @@
     <div id="toast" class="toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=20261225b"></script>
 </body>
 </html>

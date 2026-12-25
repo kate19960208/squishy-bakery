@@ -55,13 +55,30 @@ const hintBanner = document.getElementById("hint-banner");
 const hintText = document.getElementById("hint-text");
 const pipingCursor = document.getElementById("piping-cursor");
 const bakeryRack = document.getElementById("bakery-rack");
+const bottomDock = document.getElementById("bottom-dock");
+const btnToggleDock = document.getElementById("btn-toggle-dock");
+const dockToggleLabel = btnToggleDock.querySelector(".dock-toggle-label");
 const zenDock = document.getElementById("zen-dock");
 const toastEl = document.getElementById("toast");
 
 let currentMode = "play";
 let currentStepIndex = 0;
 let isZenMode = false;
+let isDockCollapsed = false;
 let toastTimer = null;
+
+function setDockCollapsed(collapsed) {
+  isDockCollapsed = Boolean(collapsed);
+  bottomDock.classList.toggle("collapsed", isDockCollapsed);
+  document.body.classList.toggle("dock-collapsed", isDockCollapsed);
+  btnToggleDock.setAttribute("aria-expanded", String(!isDockCollapsed));
+  dockToggleLabel.textContent = isDockCollapsed ? "展开面板" : "隐藏面板";
+}
+
+btnToggleDock.addEventListener("click", () => {
+  setDockCollapsed(!isDockCollapsed);
+  audio.playPop();
+});
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -99,7 +116,7 @@ function setMode(mode) {
   hintBanner.classList.toggle("hidden", mode === "make");
 
   if (mode === "play") {
-    hintText.textContent = "按压碎壳、断淋酱、掉饼干、挤爆浆流心 · 盘上碎片点一下可二次碾碎";
+    hintText.textContent = "按住压扁外扩 · 双指/滚轮或右侧±自由缩放 · 盘上碎片点一下可碾碎";
     pipingCursor.classList.add("hidden");
   } else if (mode === "presets") {
     hintText.textContent = "点击下方 11 款招牌捏捏即刻切换，也可以直接上手戳捏";
@@ -212,10 +229,29 @@ document.getElementById("btn-zen-photo").addEventListener("click", () => {
   showToast("已保存捏捏定妆照 📸");
 });
 
+// 右侧视角缩放胶囊（平滑推近特写 / 拉远看全景 / 一键居中适配）
+document.getElementById("btn-zoom-in").addEventListener("click", () => {
+  engine.zoomBy(0.80);
+  audio.playPop();
+});
+document.getElementById("btn-zoom-out").addEventListener("click", () => {
+  engine.zoomBy(1.25);
+  audio.playPop();
+});
+document.getElementById("btn-zoom-reset").addEventListener("click", () => {
+  engine.resetView();
+  audio.playPop();
+  showToast("已恢复完整视角 ⊡");
+});
+
 // 顶部模式切换
 modeTabs.forEach(tab => {
   tab.addEventListener("click", () => {
     setMode(tab.dataset.mode);
+    // 切换到「定制烘焙」或「招牌款」时若面板处于隐藏状态则自动展开，方便操作
+    if (isDockCollapsed && tab.dataset.mode !== "play") {
+      setDockCollapsed(false);
+    }
     audio.playPop();
   });
 });

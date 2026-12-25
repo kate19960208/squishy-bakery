@@ -110,6 +110,15 @@ export class SquishyEngine {
     this.isSquishing = false;
     this.isPeeling = false;
     this.isDrizzling = false;
+    this.activePointers = new Map(); // 追踪多指坐标，实现丝滑零冲突双指捏合缩放
+    this.lastPinchDist = null;
+    this.wasMultiTouch = false;
+    this.holdPoint = null;
+    this.holdNormal = null;
+    this.holdCompress = 0; // 按住持续压扁外扩缩放量
+    this.pressPulse = 0;   // 点击瞬间弹性压扁+微推镜脉冲
+    this.baseFov = 36;
+    this.targetZoomDist = null; // 平滑缩放目标距离
     this.lastHitPoint = null;
     this.activeStroke = null;
     this.autoDrizzleQueue = []; // 一键速成淋酱逐帧动画队列
@@ -166,7 +175,7 @@ export class SquishyEngine {
       36,
       window.innerWidth / window.innerHeight,
       0.1,
-      50
+      80
     );
     this.camera.position.set(0, 2.65, 4.15);
 
@@ -211,13 +220,16 @@ export class SquishyEngine {
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.07;
+    this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
-    this.controls.minDistance = 2.4;
-    this.controls.maxDistance = 7.0;
+    this.controls.enableZoom = true;
+    this.controls.zoomSpeed = 1.15;
+    this.controls.minDistance = 2.0;
+    this.controls.maxDistance = 13.5;
     this.controls.maxPolarAngle = Math.PI * 0.47;
-    this.controls.minPolarAngle = 0.22;
-    this.controls.target.set(0, 0.42, 0);
+    this.controls.minPolarAngle = 0.18;
+    this.controls.target.set(0, 0.38, 0);
+    this.fitCameraToViewport(true);
 
     this.scene.add(this.rootGroup);
     this.rootGroup.add(this.propsGroup);
@@ -1687,7 +1699,8 @@ export class SquishyEngine {
       }
     }
 
-    this.jiggleVelY -= (tool === "palm" ? 1.4 : 0.85) * (1 / tempCfg.stiffMult);
+    this.jiggleVelY -= (tool === "palm" ? 1.55 : 0.95) * (1 / tempCfg.stiffMult);
+    this.pressPulse = Math.min(1.0, this.pressPulse + (tool === "palm" ? 0.58 : 0.38));
 
     if (this.state.shell !== "none") {
       this._crackShellNear(worldPoint, radius, false);
@@ -1851,16 +1864,82 @@ export class SquishyEngine {
     return hits.length > 0 ? hits[0] : null;
   }
 
+  /**
+   * 手机竖屏 / 平板 / 电脑横屏精确视锥镜头适配：
+   * 保证完整显示直径 4.48 的托盘、全部 11 款捏捏与梦龙木冰棍棒，零裁切！
+   */
+  fitCameraToViewport(immediate = false) {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const tanHalfV = Math.tan(THREE.MathUtils.degToRad(this.baseFov * 0.5));
+    const tanHalfH = tanHalfV * aspect;
+
+    const isPortrait = aspect < 1.0;
+    const reqH = isPortrait ? 2.52 : 2.45;
+    const reqV = isPortrait ? 2.25 : 2.08;
+    const dist = Math.max(reqH / Math.max(0.08, tanHalfH), reqV / tanHalfV);
+
+    const elevRad = THREE.MathUtils.degToRad(isPortrait ? 34 : 31);
+    const targetY = isPortrait ? -0.18 : 0.06;
+    const camY = targetY + Math.sin(elevRad) * dist;
+    const camZ = Math.cos(elevRad) * dist;
+
+    this.controls.maxDistance = Math.max(24, dist * 1.55);
+    this.controls.minDistance = isPortrait ? 3.2 : 2.1;
+    this.controls.target.set(0, targetY, 0);
+
+    if (immediate) {
+      this.camera.position.set(0, camY, camZ);
+      this.targetZoomDist = null;
+      this.controls.update();
+    } else {
+      this.targetZoomDist = dist;
+    }
+  }
+
+  /** 平滑缩放视角（factor < 1 拉近特写，factor > 1 拉远看全景） */
+  zoomBy(factor) {
+    const curDist = this.targetZoomDist ?? this.camera.position.distanceTo(this.controls.target);
+    const next = Math.max(this.controls.minDistance, Math.min(this.controls.maxDistance, curDist * factor));
+    this.targetZoomDist = next;
+  }
+
+  /** 一键复位最佳完整视角 */
+  resetView() {
+    this.fitCameraToViewport(true);
+  }
+
   _bindEvents() {
     window.addEventListener("resize", () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.fitCameraToViewport(true);
+    });
+
+    // 用户手动滚轮或手势缩放时取消按钮自动过渡目标
+    this.controls.addEventListener("start", () => {
+      this.targetZoomDist = null;
     });
 
     this.canvas.addEventListener("pointerdown", (e) => {
       if (e.button === 2) return;
       this.audio.unlock();
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // 关键：手机双指同时按下时，立刻接管为丝滑零冲突的双指捏合缩放！
+      if (this.activePointers.size >= 2) {
+        this.wasMultiTouch = true;
+        this.isSquishing = false;
+        this.isDrizzling = false;
+        this.holdPoint = null;
+        this.holdNormal = null;
+        this.controls.enabled = false;
+        const pts = Array.from(this.activePointers.values());
+        this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        return;
+      }
+
+      this.wasMultiTouch = false;
       this.isPointerDown = true;
 
       // 优先检测是否点中掉在托盘上的碎片进行二次碾碎
@@ -1889,10 +1968,29 @@ export class SquishyEngine {
       this.controls.enabled = false;
       this.isSquishing = true;
       this.lastHitPoint = hit.point.clone();
+      this.holdPoint = hit.point.clone();
+      this.holdNormal = hit.face.normal.clone();
       this.applySquishForce(hit.point, hit.face.normal);
-    });
+    }, { capture: true });
 
     window.addEventListener("pointermove", (e) => {
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // 双指捏合缩放（无论第一指是否点在捏捏上都能随时丝滑缩放！）
+      if (this.activePointers.size >= 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (this.lastPinchDist && this.lastPinchDist > 10 && dist > 10) {
+          const factor = this.lastPinchDist / dist;
+          this.zoomBy(factor);
+        }
+        this.lastPinchDist = dist;
+        return;
+      }
+
+      if (this.wasMultiTouch) return;
       if (!this.isPointerDown) return;
 
       // 开捏模式下划过托盘上的碎壳也能一路咔嚓碾碎
@@ -1907,19 +2005,38 @@ export class SquishyEngine {
         this.extendDrizzleStroke(hit.point, hit.face.normal);
       } else if (this.isSquishing) {
         const delta = this.lastHitPoint ? hit.point.clone().sub(this.lastHitPoint) : null;
+        this.holdPoint = hit.point.clone();
+        this.holdNormal = hit.face.normal.clone();
         this.applySquishForce(hit.point, hit.face.normal, delta);
         this.lastHitPoint = hit.point.clone();
       }
     });
 
-    const endPointer = () => {
-      this.isPointerDown = false;
-      this.isSquishing = false;
-      this.isPeeling = false;
-      this.isDrizzling = false;
-      this.lastHitPoint = null;
-      this.activeStroke = null;
-      this.controls.enabled = true;
+    const endPointer = (e) => {
+      if (e && e.pointerId !== undefined) {
+        this.activePointers.delete(e.pointerId);
+      } else {
+        this.activePointers.clear();
+      }
+      if (this.activePointers.size < 2) {
+        this.lastPinchDist = null;
+      }
+      if (this.activePointers.size === 0) {
+        // 松手瞬间给一个弹性回弹上冲脉冲，放大 Q 弹缩放回弹体感！
+        if (this.isSquishing && this.holdCompress > 0.04) {
+          this.jiggleVelY += this.holdCompress * 4.6;
+        }
+        this.wasMultiTouch = false;
+        this.isPointerDown = false;
+        this.isSquishing = false;
+        this.isPeeling = false;
+        this.isDrizzling = false;
+        this.lastHitPoint = null;
+        this.holdPoint = null;
+        this.holdNormal = null;
+        this.activeStroke = null;
+        this.controls.enabled = true;
+      }
     };
     window.addEventListener("pointerup", endPointer);
     window.addEventListener("pointercancel", endPointer);
@@ -1932,11 +2049,38 @@ export class SquishyEngine {
     const trayPreset = TRAY_PRESETS[this.state.tray] || TRAY_PRESETS.ceramic;
     const feel = FEEL_PRESETS[this.state.feel] || FEEL_PRESETS.slow;
 
-    // 整体果冻 Q 弹晃动（随 3 档手感变化）
+    // 1. 按住持续压扁外扩缩放体感 + 点击瞬间弹性微缩放 + 松手回弹（Squash & Stretch！）
+    const targetHold = this.isSquishing && this.state.tool !== "peel"
+      ? (this.state.tool === "palm" ? 0.24 : 0.15)
+      : 0.0;
+    this.holdCompress += (targetHold - this.holdCompress) * Math.min(1, dt * (this.isSquishing ? 11 : 8.5));
+    this.pressPulse *= Math.exp(-8.5 * dt);
+    const squishScaleAmt = Math.min(0.28, this.holdCompress + this.pressPulse * 0.12);
+
+    // 按压/轻戳时的丝滑呼吸推镜体感（FOV 柔和微推近最高 3.5°，松手弹性回稳）
+    const targetFov = this.baseFov - squishScaleAmt * 12.5;
+    if (Math.abs(this.camera.fov - targetFov) > 0.02) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 10);
+      this.camera.updateProjectionMatrix();
+    }
+
+    // 按钮与双指捏合平滑缩放视角过渡
+    if (this.targetZoomDist !== null) {
+      const offset = this.camera.position.clone().sub(this.controls.target);
+      const curD = offset.length();
+      const nextD = curD + (this.targetZoomDist - curD) * Math.min(1, dt * 11);
+      offset.setLength(nextD);
+      this.camera.position.copy(this.controls.target).add(offset);
+      if (Math.abs(this.targetZoomDist - nextD) < 0.015) {
+        this.targetZoomDist = null;
+      }
+    }
+
+    // 整体果冻 Q 弹晃动 + 体积守恒压扁外扩缩放
     const jiggleAcc = -feel.jiggleK * tempCfg.stiffMult * this.jiggleY - feel.jiggleD * this.jiggleVelY;
     this.jiggleVelY += jiggleAcc * dt;
     this.jiggleY += this.jiggleVelY * dt;
-    const sy = 1 + Math.max(-0.15, Math.min(0.15, this.jiggleY));
+    const sy = Math.max(0.64, Math.min(1.18, 1 - squishScaleAmt + Math.max(-0.16, Math.min(0.16, this.jiggleY))));
     const sxz = 1 / Math.sqrt(sy);
     this.rootGroup.scale.set(sxz, sy, sxz);
 
