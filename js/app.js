@@ -1,7 +1,7 @@
-import { SquishyAudio } from "./audio.js";
-import { SquishyEngine, DRIZZLE_COLORS, TEMP_CONFIG, FEEL_PRESETS } from "./squishy-engine.js";
-import { createRecorder } from "./recorder.js";
-import { TRAY_PRESETS } from "./tray-and-toys.js";
+import { SquishyAudio } from "./audio.js?v=20261225c";
+import { SquishyEngine, DRIZZLE_COLORS, TEMP_CONFIG, FEEL_PRESETS } from "./squishy-engine.js?v=20261225c";
+import { createRecorder } from "./recorder.js?v=20261225c";
+import { TRAY_PRESETS } from "./tray-and-toys.js?v=20261225c";
 
 const PASTEL_SWATCHES = [
   { name: "香芋紫", hex: "#c8b6ff" },
@@ -77,7 +77,7 @@ function setDockCollapsed(collapsed) {
 
 btnToggleDock.addEventListener("click", () => {
   setDockCollapsed(!isDockCollapsed);
-  audio.playPop();
+  audio.playUiTap();
 });
 
 function showToast(msg) {
@@ -205,12 +205,12 @@ function setZenMode(enabled) {
 
 document.getElementById("btn-zen").addEventListener("click", () => {
   setZenMode(true);
-  audio.playPop();
+  audio.playUiTap();
 });
 
 document.getElementById("btn-zen-exit").addEventListener("click", () => {
   setZenMode(false);
-  audio.playPop();
+  audio.playUiTap();
 });
 
 document.getElementById("btn-zen-recoat").addEventListener("click", () => {
@@ -232,15 +232,15 @@ document.getElementById("btn-zen-photo").addEventListener("click", () => {
 // 右侧视角缩放胶囊（平滑推近特写 / 拉远看全景 / 一键居中适配）
 document.getElementById("btn-zoom-in").addEventListener("click", () => {
   engine.zoomBy(0.80);
-  audio.playPop();
+  audio.playUiTap();
 });
 document.getElementById("btn-zoom-out").addEventListener("click", () => {
   engine.zoomBy(1.25);
-  audio.playPop();
+  audio.playUiTap();
 });
 document.getElementById("btn-zoom-reset").addEventListener("click", () => {
   engine.resetView();
-  audio.playPop();
+  audio.playUiTap();
   showToast("已恢复完整视角 ⊡");
 });
 
@@ -252,7 +252,7 @@ modeTabs.forEach(tab => {
     if (isDockCollapsed && tab.dataset.mode !== "play") {
       setDockCollapsed(false);
     }
-    audio.playPop();
+    audio.playUiTap();
   });
 });
 
@@ -261,7 +261,10 @@ const btnSound = document.getElementById("btn-sound");
 btnSound.addEventListener("click", () => {
   audio.setEnabled(!audio.enabled);
   btnSound.textContent = audio.enabled ? "🔊" : "🔇";
-  showToast(audio.enabled ? "真实 ASMR 音效已开启" : "已静音");
+  if (audio.enabled) {
+    audio.playPop();
+  }
+  showToast(audio.enabled ? "ASMR 音效已开启 🔊" : "已静音 🔇");
 });
 
 const btnRecord = document.getElementById("btn-record");
@@ -315,7 +318,7 @@ document.querySelectorAll("#feel-controls .mini-btn").forEach(btn => {
     btn.classList.add("active");
     const f = btn.dataset.feel;
     engine.state.feel = f;
-    audio.playPop();
+    audio.playUiTap();
     showToast(`已切换手感：${FEEL_PRESETS[f].label}`);
   });
 });
@@ -327,7 +330,7 @@ document.querySelectorAll("#temp-controls .mini-btn").forEach(btn => {
     btn.classList.add("active");
     const t = btn.dataset.temp;
     engine.setTemp(t);
-    audio.playPop();
+    audio.playUiTap();
     showToast(`已切换温度：${TEMP_CONFIG[t].label}`);
   });
 });
@@ -339,6 +342,7 @@ document.querySelectorAll("#tray-controls .mini-btn").forEach(btn => {
     btn.classList.add("active");
     const kind = btn.dataset.tray;
     engine.setTray(kind);
+    audio.unlock();
     audio.playTrayBounce(0, kind);
     showToast(`已切换托盘：${TRAY_PRESETS[kind].label}`);
   });
@@ -356,7 +360,7 @@ document.querySelectorAll(".tool-btn[data-tool]").forEach(btn => {
     document.querySelectorAll(".tool-btn[data-tool]").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
     engine.state.tool = btn.dataset.tool;
-    audio.playPop();
+    audio.playUiTap();
   });
 });
 

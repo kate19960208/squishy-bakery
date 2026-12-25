@@ -705,7 +705,7 @@ export class SquishyEngine {
     }
 
     const pan = Math.max(-0.8, Math.min(0.8, worldPoint.x * 0.45));
-    this.audio.playSquish(0.95, pan, { tempMode: this.state.temp, material: "jelly" });
+    this.audio.playOoze(pan, this.state.temp);
   }
 
   rebuildFillings() {
@@ -1719,9 +1719,11 @@ export class SquishyEngine {
     }
 
     const pan = Math.max(-0.8, Math.min(0.8, worldPoint.x * 0.45));
-    this.audio.playSquish(tool === "palm" ? 0.98 : 0.72, pan, {
+    this.audio.playSquish(tool === "palm" ? 0.98 : 0.76, pan, {
       tempMode: this.state.temp,
-      material: this.state.material
+      material: this.state.material,
+      feel: this.state.feel,
+      tool
     });
   }
 
