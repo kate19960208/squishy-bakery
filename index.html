@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>捏捏烘焙坊 · Squishy Bakery 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D 画布 -->
+    <canvas id="canvas"></canvas>
+
+    <!-- 烘焙工作台挂架背景（淋酱步骤滑入，参考视频第4帧） -->
+    <div id="bakery-rack" class="bakery-rack hidden" aria-hidden="true">
+      <div class="rack-wall"></div>
+      <div class="rack-bar">
+        <div class="rack-tool" title="打蛋器">
+          <svg viewBox="0 0 36 86" width="32" height="76">
+            <line x1="18" y1="0" x2="18" y2="16" stroke="#b9a89a" stroke-width="2.5"/>
+            <rect x="14" y="14" width="8" height="28" rx="4" fill="#d9c6b4" stroke="#9f8c7c" stroke-width="1.2"/>
+            <ellipse cx="18" cy="60" rx="10" ry="19" fill="none" stroke="#8e95a3" stroke-width="1.6"/>
+            <ellipse cx="18" cy="60" rx="5.5" ry="19" fill="none" stroke="#8e95a3" stroke-width="1.4"/>
+            <line x1="18" y1="42" x2="18" y2="79" stroke="#8e95a3" stroke-width="1.3"/>
+          </svg>
+        </div>
+        <div class="rack-tool" title="裱花袋">
+          <svg viewBox="0 0 40 86" width="36" height="76">
+            <line x1="20" y1="0" x2="20" y2="16" stroke="#b9a89a" stroke-width="2.5"/>
+            <path d="M9 18 L31 18 L22 72 L18 72 Z" fill="#fffaf5" stroke="#c8b8d6" stroke-width="1.5"/>
+            <path d="M13 38 L27 38 L22 70 L18 70 Z" fill="var(--drizzle-color, #4a2c2a)" opacity="0.82"/>
+            <polygon points="17,70 23,70 20,82" fill="#a7b0be"/>
+          </svg>
+        </div>
+        <div class="rack-tool" title="抹刀">
+          <svg viewBox="0 0 36 86" width="32" height="76">
+            <line x1="18" y1="0" x2="18" y2="16" stroke="#b9a89a" stroke-width="2.5"/>
+            <rect x="15" y="14" width="6" height="30" rx="3" fill="#e6d3c1" stroke="#9f8c7c" stroke-width="1.2"/>
+            <path d="M12 44 L24 44 L26 74 Q18 78 10 74 Z" fill="#f7c8d6" stroke="#d495a8" stroke-width="1.3"/>
+          </svg>
+        </div>
+        <div class="rack-tool" title="量勺">
+          <svg viewBox="0 0 36 86" width="32" height="76">
+            <line x1="18" y1="0" x2="18" y2="16" stroke="#b9a89a" stroke-width="2.5"/>
+            <rect x="16" y="14" width="4" height="44" rx="2" fill="#b4bac6"/>
+            <ellipse cx="18" cy="66" rx="10" ry="11" fill="#d4dae4" stroke="#98a0af" stroke-width="1.3"/>
+          </svg>
+        </div>
+        <div class="rack-tool" title="硅胶刷">
+          <svg viewBox="0 0 36 86" width="32" height="76">
+            <line x1="18" y1="0" x2="18" y2="16" stroke="#b9a89a" stroke-width="2.5"/>
+            <rect x="15" y="14" width="6" height="34" rx="3" fill="#d9c6b4" stroke="#9f8c7c" stroke-width="1.2"/>
+            <rect x="11" y="48" width="14" height="24" rx="2" fill="#f2e6d8" stroke="#c3b19f" stroke-width="1.2"/>
+            <line x1="14" y1="56" x2="14" y2="72" stroke="#c3b19f" stroke-width="1.1"/>
+            <line x1="18" y1="56" x2="18" y2="72" stroke="#c3b19f" stroke-width="1.1"/>
+            <line x1="22" y1="56" x2="22" y2="72" stroke="#c3b19f" stroke-width="1.1"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- 立体倾斜裱花袋跟随光标（淋酱模式激活） -->
+    <div id="piping-cursor" class="hidden" aria-hidden="true">
+      <svg class="piping-svg" viewBox="0 0 70 110" width="58" height="92">
+        <defs>
+          <linearGradient id="bagGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+            <stop offset="55%" stop-color="#f5effb" stop-opacity="0.94"/>
+            <stop offset="100%" stop-color="#dfd5ee" stop-opacity="0.92"/>
+          </linearGradient>
+        </defs>
+        <path d="M12 10 Q35 2 58 10 L40 88 L30 88 Z" fill="url(#bagGrad)" stroke="#c7bdd9" stroke-width="2"/>
+        <path d="M21 44 L49 44 L40 86 L30 86 Z" fill="var(--drizzle-color, #3b1f16)" opacity="0.88"/>
+        <path d="M28 86 L42 86 L37 104 L33 104 Z" fill="#b8c0cc" stroke="#858e9c" stroke-width="1.4"/>
+        <circle cx="35" cy="105" r="3.5" fill="var(--drizzle-color, #3b1f16)"/>
+      </svg>
+    </div>
+
+    <!-- 顶部悬浮导航 -->
+    <header class="top-bar">
+      <div class="brand-pill">
+        <span class="brand-dot"></span>
+        <span class="brand-title">捏捏烘焙坊</span>
+      </div>
+
+      <nav class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="play" role="tab">🤏 开捏</button>
+        <button class="mode-tab" data-mode="make" role="tab">🧁 定制烘焙</button>
+        <button class="mode-tab" data-mode="presets" role="tab">✨ 招牌款</button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="btn-record" class="record-pill" title="录制 60fps 3D 画面 + 立体声 ASMR 音轨" aria-label="一键录屏">
+          <span class="rec-dot"></span>
+          <span id="rec-label">录屏</span>
+        </button>
+        <button id="btn-zen" class="icon-pill" title="极简全屏开捏（适合录屏演示）" aria-label="极简全屏">🎬</button>
+        <button id="btn-sound" class="icon-pill" title="ASMR 音效开关" aria-label="音效开关">🔊</button>
+        <button id="btn-reset" class="icon-pill" title="复原捏捏与脆壳" aria-label="复原">↻</button>
+      </div>
+    </header>
+
+    <!-- 轻提示气泡 -->
+    <div id="hint-banner" class="hint-banner">
+      <span id="hint-text">按住拖拽揉捏 · 点击戳一戳 · 右键或双指旋转视角</span>
+    </div>
+
+    <!-- 定制模式步骤卡（参考视频顶部卡片风格） -->
+    <section id="make-header" class="make-header hidden">
+      <div class="step-pills">
+        <button class="step-pill active" data-step="shape">1. 造型材质</button>
+        <button class="step-pill" data-step="filling">2. 填充物</button>
+        <button class="step-pill" data-step="coating">3. 外壳蘸料</button>
+        <button class="step-pill" data-step="toppings">4. 装饰</button>
+      </div>
+      <div class="step-card">
+        <div class="step-card-title" id="step-card-title">选择你的捏捏基底</div>
+        <div class="step-card-sub" id="step-card-sub">挑一个喜欢的造型、材质与马卡龙配色</div>
+      </div>
+    </section>
+
+    <!-- 底部悬浮操作坞 -->
+    <footer class="bottom-dock">
+      <!-- 模式 1：开捏工具栏（融合温度、托盘、剥壳与二次碾碎） -->
+      <div id="panel-play" class="dock-panel">
+        <div class="env-mini-row">
+          <div class="mini-seg" id="feel-controls" title="软体物理手感">
+            <button class="mini-btn" data-feel="bouncy">Q弹</button>
+            <button class="mini-btn active" data-feel="slow">奶油慢回弹</button>
+            <button class="mini-btn" data-feel="water">水感</button>
+          </div>
+          <div class="mini-seg" id="temp-controls" title="冰箱冷藏温度">
+            <button class="mini-btn" data-temp="cold">❄️ -4°C</button>
+            <button class="mini-btn active" data-temp="room">🌤️ 22°C</button>
+            <button class="mini-btn" data-temp="warm">🔥 36°C</button>
+          </div>
+          <div class="mini-seg" id="tray-controls" title="托盘材质与声学碰撞">
+            <button class="mini-btn active" data-tray="ceramic">🍽️ 陶瓷</button>
+            <button class="mini-btn" data-tray="wood">🟤 胡桃木</button>
+            <button class="mini-btn" data-tray="silicone">🟣 硅胶</button>
+          </div>
+        </div>
+        <div class="pill-row">
+          <button class="tool-btn active" data-tool="poke">
+            <span class="tool-ico">☝️</span>
+            <span class="tool-lbl">戳一戳</span>
+          </button>
+          <button class="tool-btn" data-tool="knead">
+            <span class="tool-ico">🤏</span>
+            <span class="tool-lbl">揉捏</span>
+          </button>
+          <button class="tool-btn" data-tool="palm">
+            <span class="tool-ico">🖐️</span>
+            <span class="tool-lbl">大力压</span>
+          </button>
+          <button class="tool-btn" data-tool="peel">
+            <span class="tool-ico">🔪</span>
+            <span class="tool-lbl">剥壳</span>
+          </button>
+          <div class="dock-divider"></div>
+          <button class="tool-btn" id="btn-recoat">
+            <span class="tool-ico">✨</span>
+            <span class="tool-lbl">一键复原</span>
+          </button>
+          <button class="tool-btn" id="btn-photo">
+            <span class="tool-ico">📸</span>
+            <span class="tool-lbl">拍照</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 模式 2：烘焙定制面板 -->
+      <div id="panel-make" class="dock-panel hidden">
+        <!-- Step 1: 造型材质 -->
+        <div class="make-step-content" data-step-panel="shape">
+          <div class="option-group">
+            <span class="group-label">造型</span>
+            <div class="chip-scroll" id="shape-options">
+              <button class="chip active" data-shape="butter">🧈 黄油块</button>
+              <button class="chip" data-shape="peanut">🥜 花生</button>
+              <button class="chip" data-shape="crystal">🔮 水晶球</button>
+              <button class="chip" data-shape="jelly">🧊 果冻袋</button>
+              <button class="chip" data-shape="donut">🍩 甜甜圈</button>
+              <button class="chip" data-shape="icecream">🍦 脆皮冰棍</button>
+              <button class="chip" data-shape="peach">🍑 爆浆白桃</button>
+              <button class="chip" data-shape="sweetpotato">🍠 烤红薯</button>
+              <button class="chip" data-shape="macaron">🍪 马卡龙</button>
+              <button class="chip" data-shape="paw">🐾 猫爪</button>
+              <button class="chip" data-shape="pineapple">🍍 菠萝包</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="group-label">材质</span>
+            <div class="chip-scroll" id="material-options">
+              <button class="chip active" data-mat="jelly">通透果冻</button>
+              <button class="chip" data-mat="butter">丝滑奶油</button>
+              <button class="chip" data-mat="marble">🎨 大理石混色</button>
+              <button class="chip" data-mat="crystal">珠光水晶</button>
+              <button class="chip" data-mat="frost">磨砂软糖</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="group-label">配色</span>
+            <div class="swatch-row" id="color-swatches"></div>
+          </div>
+        </div>
+
+        <!-- Step 2: 填充物 -->
+        <div class="make-step-content hidden" data-step-panel="filling">
+          <div class="option-group">
+            <span class="group-label">内部填充</span>
+            <div class="chip-scroll" id="filling-options">
+              <button class="chip" data-filling="none">无填充</button>
+              <button class="chip active" data-filling="pearls">🧋 珍珠波霸</button>
+              <button class="chip" data-filling="glitter">✨ 星辰闪片</button>
+              <button class="chip" data-filling="bubbles">🫧 绵密气泡</button>
+              <button class="chip" data-filling="fruit">🍓 彩色果粒</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="group-label">爆浆流心</span>
+            <div class="chip-scroll" id="ooze-options">
+              <button class="chip" data-ooze="none">无流心</button>
+              <button class="chip active" data-ooze="taro">🍠 香芋流心</button>
+              <button class="chip" data-ooze="mango">🥭 芒果爆浆</button>
+              <button class="chip" data-ooze="berry">🍓 草莓果酱</button>
+              <button class="chip" data-ooze="peach">🍑 白桃蜜浆</button>
+              <button class="chip" data-ooze="milk">🥛 炼乳爆浆</button>
+              <button class="chip" data-ooze="choco">🍫 熔岩巧克</button>
+              <button class="chip" data-ooze="matcha">🍵 抹茶熔岩</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="group-label">填充密度</span>
+            <div class="chip-scroll" id="filling-density">
+              <button class="chip" data-density="low">少许</button>
+              <button class="chip active" data-density="mid">适中</button>
+              <button class="chip" data-density="high">爆满</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: 外壳蘸料 & 裱花淋酱 -->
+        <div class="make-step-content hidden" data-step-panel="coating">
+          <div class="option-group">
+            <span class="group-label">脆皮蘸壳</span>
+            <div class="chip-scroll" id="shell-options">
+              <button class="chip" data-shell="none">无脆壳</button>
+              <button class="chip active" data-shell="whitechoc">🤍 白巧脆皮</button>
+              <button class="chip" data-shell="choco">🍫 黑巧脆皮</button>
+              <button class="chip" data-shell="strawberry">🍓 草莓脆壳</button>
+              <button class="chip" data-shell="matcha">🍵 抹茶脆壳</button>
+              <button class="chip" data-shell="ice">❄️ 冰透蜡壳</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="group-label">淋酱模式</span>
+            <div class="chip-scroll" id="drizzle-mode-options">
+              <button class="chip active" data-dmode="manual">✍️ 自己淋</button>
+              <button class="chip" data-dmode="auto">⚡ 一键速成</button>
+              <button class="chip chip-ghost" id="btn-undo-drizzle">撤销一道</button>
+              <button class="chip chip-ghost" id="btn-clear-drizzle">清空淋酱</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <span class="group-label">淋酱口味</span>
+            <div class="chip-scroll" id="drizzle-options">
+              <button class="chip active" data-drizzle="dark">🍫 黑巧酱</button>
+              <button class="chip" data-drizzle="pink">🍓 草莓酱</button>
+              <button class="chip" data-drizzle="cream">🥛 炼乳酱</button>
+              <button class="chip" data-drizzle="matcha">🍵 抹茶酱</button>
+              <button class="chip" data-drizzle="caramel">🍯 焦糖酱</button>
+            </div>
+          </div>
+          <div class="option-group hidden" id="auto-drizzle-bar">
+            <span class="group-label">速成花样</span>
+            <div class="chip-scroll" id="drizzle-pattern-options">
+              <button class="chip chip-accent" data-pattern="zigzag">〰️ 经典波浪</button>
+              <button class="chip chip-accent" data-pattern="spiral">🌀 奶油旋涡</button>
+              <button class="chip chip-accent" data-pattern="lattice">🕸️ 精致网格</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: Toppings 装饰 -->
+        <div class="make-step-content hidden" data-step-panel="toppings">
+          <div class="option-group">
+            <span class="group-label">点击贴装饰</span>
+            <div class="chip-scroll" id="topping-options">
+              <button class="chip active" data-topping="strawberry">🍓 草莓</button>
+              <button class="chip" data-topping="blueberry">🫐 蓝莓</button>
+              <button class="chip" data-topping="oreo">🍪 饼干碎</button>
+              <button class="chip" data-topping="cream">🍦 奶油花</button>
+              <button class="chip" data-topping="bow">🎀 蝴蝶结</button>
+              <button class="chip" data-topping="sprinkle">🌈 糖珠</button>
+              <button class="chip" data-topping="pearl">⚪ 糖珍珠</button>
+              <button class="chip" data-topping="gold">✨ 金箔</button>
+            </div>
+          </div>
+          <div class="option-group actions-inline">
+            <button class="chip chip-accent" id="btn-auto-toppings">🪄 一键精致撒料</button>
+            <button class="chip chip-ghost" id="btn-undo-topping">撤销上一个</button>
+            <button class="chip chip-ghost" id="btn-clear-toppings">清空装饰</button>
+          </div>
+        </div>
+
+        <!-- 底部步骤推进按钮 -->
+        <div class="make-footer">
+          <button id="btn-prev-step" class="btn-secondary hidden">上一步</button>
+          <button id="btn-next-step" class="btn-primary">下一步：选填充物 →</button>
+        </div>
+      </div>
+
+      <!-- 模式 3：招牌预设 -->
+      <div id="panel-presets" class="dock-panel hidden">
+        <div class="preset-grid" id="preset-list">
+          <button class="preset-card active" data-preset="lavender-butter">
+            <span class="preset-emoji">🧈</span>
+            <span class="preset-name">芋泥莓果黄油</span>
+            <span class="preset-tag">脆皮+淋酱</span>
+          </button>
+          <button class="preset-card" data-preset="crispy-peanut">
+            <span class="preset-emoji">🥜</span>
+            <span class="preset-name">焦糖脆壳花生</span>
+            <span class="preset-tag">咔嚓碎壳</span>
+          </button>
+          <button class="preset-card" data-preset="dream-crystal">
+            <span class="preset-emoji">🔮</span>
+            <span class="preset-name">星河水晶球</span>
+            <span class="preset-tag">闪片Q弹</span>
+          </button>
+          <button class="preset-card" data-preset="peach-jelly">
+            <span class="preset-emoji">🧊</span>
+            <span class="preset-name">白桃果冻袋</span>
+            <span class="preset-tag">通透气泡</span>
+          </button>
+          <button class="preset-card" data-preset="berry-donut">
+            <span class="preset-emoji">🍩</span>
+            <span class="preset-name">草莓甜甜圈</span>
+            <span class="preset-tag">糖珠脆壳</span>
+          </button>
+          <button class="preset-card" data-preset="choco-icecream">
+            <span class="preset-emoji">🍦</span>
+            <span class="preset-name">梦龙脆皮冰棍</span>
+            <span class="preset-tag">黑巧咔嚓</span>
+          </button>
+          <button class="preset-card" data-preset="juicy-peach">
+            <span class="preset-emoji">🍑</span>
+            <span class="preset-name">爆浆冰白桃</span>
+            <span class="preset-tag">冰透蜡壳</span>
+          </button>
+          <button class="preset-card" data-preset="honey-potato">
+            <span class="preset-emoji">🍠</span>
+            <span class="preset-name">流心烤红薯</span>
+            <span class="preset-tag">焦糖软糯</span>
+          </button>
+          <button class="preset-card" data-preset="matcha-macaron">
+            <span class="preset-emoji">🍵</span>
+            <span class="preset-name">抹茶马卡龙</span>
+            <span class="preset-tag">磨砂夹心</span>
+          </button>
+          <button class="preset-card" data-preset="sakura-paw">
+            <span class="preset-emoji">🐾</span>
+            <span class="preset-name">樱花果冻猫爪</span>
+            <span class="preset-tag">爆款肉垫</span>
+          </button>
+          <button class="preset-card" data-preset="golden-pineapple">
+            <span class="preset-emoji">🍍</span>
+            <span class="preset-name">酥皮菠萝包</span>
+            <span class="preset-tag">大理石菱格</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 极简全屏浮动小条（参考视频第1、5帧） -->
+    <div id="zen-dock" class="zen-dock hidden">
+      <button id="btn-zen-exit" class="zen-btn">退出极简</button>
+      <button id="btn-zen-record" class="zen-btn zen-rec">🔴 录屏</button>
+      <button id="btn-zen-recoat" class="zen-btn">✨ 一键复原</button>
+      <button id="btn-zen-photo" class="zen-btn">📸</button>
+    </div>
+
+    <!-- 吐司提示 -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
